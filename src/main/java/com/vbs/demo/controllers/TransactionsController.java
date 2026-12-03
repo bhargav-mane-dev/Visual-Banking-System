@@ -8,10 +8,9 @@ import com.vbs.demo.repositories.TransactionRepo;
 import com.vbs.demo.repositories.UserRepo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @CrossOrigin(origins = "*")
@@ -86,5 +85,10 @@ public class TransactionsController {
         transactionRepo.save(t2);
 
         return "Transfer successful";
+    }
+
+    @GetMapping("/passbook/{id}")
+    public List<Transactions> getPassbook(@PathVariable int id) {
+        return transactionRepo.findAllByUserId(id);
     }
 }
