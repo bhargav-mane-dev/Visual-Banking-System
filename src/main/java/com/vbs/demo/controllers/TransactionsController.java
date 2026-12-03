@@ -1,6 +1,7 @@
 package com.vbs.demo.controllers;
 
 import com.vbs.demo.dto.TransactionDto;
+import com.vbs.demo.dto.TransferDto;
 import com.vbs.demo.models.Transactions;
 import com.vbs.demo.models.User;
 import com.vbs.demo.repositories.TransactionRepo;
@@ -53,5 +54,37 @@ public class TransactionsController {
         t.setCurrBalance(newBalance);
         transactionRepo.save(t);
         return "Withdrawal successful";
+    }
+
+    @PostMapping("/transfer")
+    public String transfer(@RequestBody TransferDto obj) {
+        User sender = userRepo.findById(obj.getId()).orElseThrow(() -> new RuntimeException("user not found"));
+        User rec = userRepo.findByUsername(obj.getUsername());
+        if(rec==null) return "User not found";
+        if(sender.getBalance()<obj.getAmount()) return "Insufficient balance";
+        if(sender.getId()==rec.getId()) return "Self Transfer not allowed";
+        if(obj.getAmount()<=0)  return "Invalid amount";
+        sender.setBalance(sender.getBalance() - obj.getAmount());
+        rec.setBalance(rec.getBalance() + obj.getAmount());
+        userRepo.save(sender);
+        userRepo.save(rec);
+
+        Transactions t1 = new Transactions();
+        Transactions t2 = new Transactions();
+
+        t1.setAmount(obj.getAmount());
+        t1.setDescription("Rs " + obj.getAmount() + " Sent to " + rec.getUsername());
+        t1.setUserId(obj.getId());
+        t1.setCurrBalance(sender.getBalance());
+
+        t2.setAmount(obj.getAmount());
+        t2.setDescription("Rs " + obj.getAmount() + " Received from " + sender.getUsername());
+        t2.setUserId(rec.getId());
+        t2.setCurrBalance(rec.getBalance());
+
+        transactionRepo.save(t1);
+        transactionRepo.save(t2);
+
+        return "Transfer successful";
     }
 }
