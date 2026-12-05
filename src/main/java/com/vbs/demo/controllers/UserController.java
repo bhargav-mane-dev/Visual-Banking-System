@@ -3,16 +3,27 @@ package com.vbs.demo.controllers;
 import com.vbs.demo.dto.DisplayDto;
 import com.vbs.demo.dto.LoginDto;
 import com.vbs.demo.dto.UpdateDto;
+import com.vbs.demo.models.History;
+import com.vbs.demo.models.Transactions;
 import com.vbs.demo.models.User;
+import com.vbs.demo.repositories.HistoryRepo;
+import com.vbs.demo.repositories.TransactionRepo;
 import com.vbs.demo.repositories.UserRepo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @CrossOrigin(origins = "*")
 public class UserController {
     @Autowired
     UserRepo userRepo;
+    @Autowired
+    HistoryRepo historyRepo;
+    @Autowired
+    TransactionRepo transactionRepo;
     @PostMapping("/register")
     public String register(@RequestBody User user)
     {
@@ -72,6 +83,66 @@ public class UserController {
         }
         userRepo.save(user);
         return "Update Successfully";
+    }
+
+    @PostMapping("/add/{adminId}")
+    public String addUser(@RequestBody User user,@PathVariable int adminId)
+    {
+        History h1 = new History();
+        h1.setDescription("Admin " + adminId + " created user " + user.getName());
+        historyRepo.save(h1);
+        userRepo.save(user);
+
+        Transactions t = new Transactions();
+        t.setAmount(user.getBalance());
+        t.setDescription("Rs " + user.getBalance() + " deposited successful");
+        t.setUserId(user.getId());
+        t.setCurrBalance(user.getBalance());
+        transactionRepo.save(t);
+
+        return "User Added Successfully";
+    }
+
+    @GetMapping("/users")
+    public List<User> getAllUsers(@RequestParam String sortBy, @RequestParam String order)
+    {
+        Sort sort;
+        if(order.equalsIgnoreCase("desc"))
+        {
+            sort = Sort.by(sortBy).descending();
+        }
+        else
+        {
+            sort = Sort.by(sortBy).ascending();
+        }
+        return userRepo.findAllByRole("customer",sort);
+    }
+
+    @GetMapping("/users/{keyword}")
+    public List<User> search(@PathVariable String keyword)
+    {
+        return userRepo.findByUsernameContainingIgnoreCaseAndRole(keyword, "customer");
+    }
+
+    @GetMapping("/histories")
+    public List<History> getHistory()
+    {
+        return historyRepo.findAll();
+    }
+
+    @DeleteMapping("delete-user/{userId}/admin/{adminId}")
+    public String deleteUser(@PathVariable int userId ,@PathVariable int adminId)
+    {
+        User user = userRepo.findById(userId).orElseThrow(()->new RuntimeException("User not found"));
+        if(user.getBalance()>0)
+        {
+            return "Balance should be zero";
+        }
+        History h1 = new History();
+        h1.setDescription("Admin " + adminId + " deleted user " + user.getName());
+        historyRepo.save(h1);
+        userRepo.delete(user);
+        return "Delete Successfully";
     }
 }
 
